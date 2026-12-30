@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Биржа в гараже</title>
+<meta name="description" content="3D-симулятор в браузере: построй криптобиржу с нуля в гараже у дома. Монеты и деньги вымышленные.">
+<meta property="og:title" content="Биржа в гараже">
+<meta property="og:description" content="Построй криптобиржу с нуля в гараже у дома. Играй прямо в браузере.">
+<meta property="og:image" content="cover.jpg">
+<meta name="theme-color" content="#1b4f92">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Биржа">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&family=Unbounded:wght@500;700&display=swap">
+<style>
+:root{--blue:#1b4f92;--deep:#123763;--ink:#14202e;--mute:#566373;--line:#d5dce4;--soft:#eef2f6;--apricot:#ffa136;--bad:#c23b26;--good:#1b7f4d;
+--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{color-scheme:light;background:#9cc4e4;color:var(--ink);font:500 16px/1.45 Onest,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:8px 16px;font-weight:600;background:var(--soft);touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:3px solid var(--apricot);outline-offset:2px}
+button.go{background:var(--blue);color:#fff}button.hot{background:var(--apricot);color:#2b1700}button:disabled{opacity:.45;cursor:default}
+button.no{background:#f6dfda;color:#8b2413}
+h1,h2,h3,p{margin:0}[hidden]{display:none!important}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="-1" aria-label="Игровой мир"></canvas>
+
+<style>
+#menu{position:fixed;inset:0;z-index:30;display:flex;align-items:flex-end;padding:calc(20px + var(--t)) calc(5vw + var(--r)) calc(28px + var(--b)) calc(5vw + var(--l));overflow:auto}
+#menu .card{background:var(--blue);color:#fff;border-radius:18px;padding:clamp(20px,3vw,34px);width:min(470px,100%);margin-top:auto}
+#menu h1{font:700 clamp(30px,5vw,44px)/1.05 Unbounded,Onest,sans-serif;margin-bottom:12px}
+#menu p{color:#dbe7f5;margin-bottom:18px;max-width:42ch}
+#menu .row{display:flex;flex-wrap:wrap;gap:10px}
+#menu .row button{flex:1 1 150px;min-height:52px}
+#menu .row .ghost{background:var(--deep);color:#fff}
+#menu .keys{margin:18px 0 0;font-size:14px;color:#c6d7ea}
+#load{height:6px;border-radius:3px;background:var(--deep);overflow:hidden;margin-bottom:6px}#load i{display:block;height:100%;width:4%;background:var(--apricot)}
+</style>
+<main id="menu"><div class="card">
+<h1>Биржа в&nbsp;гараже</h1>
+<p>Дом, двор, гараж и полторы тысячи долларов. Собери серверы своими руками и вырасти из них настоящую криптобиржу.</p>
+<div id="loadbox"><div id="load"><i></i></div><span id="loadtxt" style="font-size:14px">Загружаю мир</span></div>
+<div class="row" id="menubtns" hidden>
+<button class="hot" id="bcont" hidden>Продолжить</button><button class="hot" id="bnew">Новая игра</button><button class="ghost" id="bqual">Графика: авто</button></div>
+<p class="keys" id="keys" style="margin-bottom:0"></p>
+</div></main>
+
+<style>
+#hud{position:fixed;inset:0;z-index:5;pointer-events:none;color:#fff;font-size:15px}
+#hud .bar{position:absolute;top:calc(10px + var(--t));left:calc(12px + var(--l));right:calc(236px + var(--r));display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap}
+.pill{background:rgba(18,55,99,.88);border-radius:10px;padding:6px 12px;display:flex;gap:14px;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap;min-height:36px;align-items:center}
+.pill small{font-size:13px;font-weight:500;color:#bdd0e6;margin-right:5px}
+.pill .s{display:none}.pill .warn{color:#ffc37d}.pill .bad{color:#ff9c88}
+#hud .btns{position:absolute;top:calc(10px + var(--t));right:calc(12px + var(--r));display:flex;gap:8px}
+#hud .btns button{pointer-events:auto;background:rgba(18,55,99,.88);color:#fff;min-width:44px;padding:0 12px;min-height:44px;position:relative}
+#hud .btns button b{position:absolute;top:-5px;right:-5px;background:var(--bad);font-size:13px;line-height:20px;min-width:20px;border-radius:10px;padding:0 5px}
+#goal{width:min(340px,100%);flex:none;background:rgba(255,255,255,.94);color:var(--ink);border-radius:10px;padding:9px 13px;font-size:15px;line-height:1.35}
+#goal b{display:block;font-size:13px;color:var(--blue);font-weight:700}
+#dot{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px rgba(0,0,0,.4)}
+#dot.on{width:14px;height:14px;margin:-7px;background:var(--apricot)}
+#tip{position:absolute;left:50%;top:calc(50% + 30px);transform:translateX(-50%);background:rgba(18,55,99,.92);border-radius:10px;padding:7px 14px;font-weight:600;text-align:center;max-width:min(80vw,420px);overflow:hidden}
+#tip kbd{font:inherit;background:var(--apricot);color:#2b1700;border-radius:5px;padding:0 8px;margin-right:8px}
+#tip i{position:absolute;left:0;bottom:0;height:4px;background:var(--apricot);width:0}
+#mark{position:absolute;left:0;top:0;width:0;height:0;font-size:13px;font-weight:700;text-align:center}
+#mark::before{content:"";position:absolute;left:-9px;top:-9px;width:18px;height:18px;background:var(--apricot);border:2.5px solid #fff;border-radius:50% 50% 0 50%;transform:rotate(45deg)}
+#mark span{position:absolute;top:16px;left:-30px;width:60px;text-shadow:0 1px 3px #000}
+#toasts{position:absolute;right:calc(12px + var(--r));top:calc(64px + var(--t));width:min(300px,46vw);display:grid;gap:6px;justify-items:end}
+#toasts div{background:rgba(255,255,255,.95);color:var(--ink);border-radius:10px;padding:8px 12px;font-size:14px;line-height:1.35;animation:in .25s}
+#toasts .bad{background:var(--bad);color:#fff}#toasts .good{background:var(--good);color:#fff}
+@keyframes in{from{transform:translateX(30px);opacity:0}}
+#held{position:absolute;left:50%;bottom:calc(14px + var(--b));transform:translateX(-50%);font-weight:600;background:rgba(18,55,99,.88);border-radius:10px;padding:6px 14px;white-space:nowrap;font-size:14px}
+#fade{position:fixed;inset:0;background:#0a1420;opacity:0;pointer-events:none;transition:opacity .5s;z-index:20}
+#touch{position:absolute;inset:0}
+#touch button{position:absolute;pointer-events:auto;border-radius:50%;background:rgba(18,55,99,.7);color:#fff;touch-action:none;padding:0;font-size:14px}
+#tact{right:calc(26px + var(--r));bottom:calc(34px + var(--b));width:92px;height:92px}#tact.on{background:var(--apricot)!important;color:#2b1700!important}
+#tdrop{right:calc(130px + var(--r));bottom:calc(26px + var(--b));width:64px;height:64px}
+#stick{position:absolute;width:124px;height:124px;margin:-62px;border-radius:50%;background:rgba(18,55,99,.32);border:2px solid rgba(255,255,255,.55);left:calc(96px + var(--l));bottom:calc(-30px + 96px + var(--b));top:auto}
+#stick i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:rgba(255,255,255,.85)}
+.istouch #held{bottom:calc(140px + var(--b))}
+.istouch .bar{right:calc(190px + var(--r))!important}
+@media(max-width:700px){.pill{gap:2px 10px;padding:4px 10px;font-size:14px;flex-wrap:wrap}.pill small{display:none}.pill .s{display:inline}#goal{font-size:14px}#toasts{width:38vw}#toasts div{font-size:13px}}
+@media(max-height:460px){#goal{font-size:14px;width:min(290px,36vw)}#toasts{width:30vw}.istouch #held{bottom:calc(8px + var(--b))}}
+</style>
+<div id="hud" hidden>
+<div class="bar"><div class="pill"><span id="hmoney"></span><span id="htr"></span><span id="hrep"></span></div>
+<div class="pill"><span id="htime"></span><span id="hen"></span><span id="htemp"></span><span id="hkw"></span></div>
+<div id="goal"><b>Цель</b><span id="goaltxt"></span></div></div>
+<div class="btns"><button id="bphone" aria-label="Телефон">Телефон<b id="badge" hidden></b></button><button id="bmenu" aria-label="Пауза">Пауза</button></div>
+<div id="mark"><span></span></div>
+<div id="dot"></div><div id="tip" hidden><span id="tiptxt"></span><i></i></div>
+<div id="toasts" aria-live="polite"></div><div id="held" hidden></div>
+<div id="touch" hidden><div id="stick"><i></i></div><button id="tact">Взять</button><button id="tdrop">Бросить</button></div>
+</div>
+<div id="fade"></div>
+
+<style>
+#win{position:fixed;inset:0;z-index:15;display:grid;place-items:center;background:rgba(10,24,42,.55);padding:calc(10px + var(--t)) calc(10px + var(--r)) calc(10px + var(--b)) calc(10px + var(--l))}
+#pc{background:#fff;border-radius:16px;width:min(1080px,100%);height:min(720px,100%);display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden}
+#pc.small{width:min(520px,100%);height:auto;max-height:100%}
+#pc>header{background:var(--blue);color:#fff;display:flex;align-items:center;gap:12px;padding:8px 10px 8px 18px}
+#pc>header h2{font:700 17px/1.2 Unbounded,Onest,sans-serif;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pc>header button{background:var(--deep);color:#fff}
+#pcbody{display:grid;grid-template-columns:172px minmax(0,1fr);min-height:0}
+#tabs{background:var(--soft);padding:10px 8px;display:grid;gap:4px;align-content:start;overflow:auto}
+#tabs button{background:none;text-align:left;padding:8px 12px;display:flex;justify-content:space-between;align-items:center;gap:6px}
+#tabs button.on{background:var(--blue);color:#fff}
+#tabs b{background:var(--bad);color:#fff;border-radius:10px;padding:0 7px;font-size:13px}
+#page{overflow:auto;padding:20px 22px 28px;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+.small #pcbody{display:block;overflow:auto}
+#page h3{font-size:22px;line-height:1.2;margin-bottom:4px}#page h4{margin:22px 0 8px;font-size:16px}
+#page .sub{color:var(--mute);margin-bottom:14px;max-width:62ch}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:14px 20px;margin:14px 0}
+.stats div b{display:block;font-size:24px;line-height:1.15;font-variant-numeric:tabular-nums}.stats div{font-size:14px;color:var(--mute)}.stats b{color:var(--ink)}
+.meter{height:12px;border-radius:6px;background:var(--soft);overflow:hidden;margin:4px 0 12px}.meter i{display:block;height:100%;background:var(--blue)}.meter i.bad{background:var(--bad)}
+.list{display:grid;gap:0}
+.it{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.it p{font-size:14px;color:var(--mute)}.it b{display:block}.it.off{opacity:.55}
+.ic{width:44px;height:44px;border-radius:10px;background:var(--soft);display:grid;place-items:center;font-weight:800;color:var(--blue);font-size:14px}
+.coin{border-radius:50%;color:#fff}
+.doc{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin:14px 0}
+.doc section{border-radius:12px;padding:16px;background:var(--soft)}.doc section.id{background:#dbe8f7}
+.doc dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:10px 0 0}.doc dt{color:var(--mute);font-size:14px}.doc dd{margin:0;font-weight:700}
+.face{width:64px;height:74px;border-radius:8px;background:#fff;float:right}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}.acts button{flex:1 1 140px}
+.ans{display:grid;gap:8px;margin-top:12px}.ans button{text-align:left;padding:10px 14px;font-weight:500;line-height:1.35}
+.msg{background:var(--soft);border-radius:4px 14px 14px 14px;padding:12px 16px;max-width:60ch}
+.flags{padding:0;margin:12px 0;list-style:none;display:grid;gap:6px}.flags li{display:flex;justify-content:space-between;gap:16px;border-bottom:1px solid var(--line);padding:6px 0}.flags span{color:var(--mute)}.flags b{text-align:right}
+input[type=text]{width:100%;min-height:48px;border:2px solid var(--line);border-radius:10px;padding:8px 14px;font-size:18px;background:#fff;-webkit-user-select:text;user-select:text}
+input[type=range]{width:100%;height:44px;accent-color:var(--blue)}
+#chart{width:100%;height:230px;display:block;background:var(--soft);border-radius:12px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.chips button{min-height:44px;padding:4px 12px;font-size:14px}.chips .on{background:var(--blue);color:#fff}
+.rv{padding:12px 0;border-bottom:1px solid var(--line)}.rv>div:first-child{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums}.rv p{font-size:14px;color:var(--mute)}.rv .meter{margin:6px 0}.rv.me{background:#dbe8f7;margin:0 -12px;padding:12px;border-radius:10px}.rv button{margin-top:8px}
+.up{color:var(--good)}.down{color:var(--bad)}
+@media(max-width:720px){#pcbody{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}#tabs{display:flex;overflow-x:auto;padding:8px;touch-action:pan-x}#tabs button{flex:none;gap:8px}#page{padding:16px 16px 24px}.it{grid-template-columns:minmax(0,1fr) auto}.it .ic:not(.coin){display:none}.it .coin{display:none}}
+@media(max-height:460px){#pc>header{padding:4px 6px 4px 16px}#page{padding:12px 16px 14px}#page h3{font-size:18px}.small #page .sub{margin-bottom:6px;font-size:14px}}
+/* мини-игры */
+.wires{display:grid;grid-template-columns:1fr 1fr;gap:12px 40px;margin:16px 0}.wires button{min-height:52px;color:#fff;border:4px solid transparent}.wires .sel{border-color:var(--ink)}.wires .done{opacity:.35}
+.track{position:relative;height:56px;border-radius:12px;background:var(--soft);margin:18px 0;overflow:hidden}.track u{position:absolute;top:0;bottom:0;background:#9fd3b6}.track i{position:absolute;top:0;bottom:0;width:6px;margin-left:-3px;background:var(--ink)}
+.pads{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.pads button{min-height:58px;font-size:22px}
+.code{font:700 34px/1.3 Unbounded,monospace;text-align:center;letter-spacing:.3em}
+.pkts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0}.pkts button{min-height:64px;padding:4px;font-size:13px}.pkts .evil{background:var(--bad);color:#fff}.pkts .ok{background:#d6ecdf;color:#0e5c36}
+.brk{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0}.brk button{height:120px;display:flex;flex-direction:column;justify-content:space-between;align-items:center;font-size:13px;padding:10px 4px;background:var(--soft)}.brk button::before{content:"";width:26px;height:44px;border-radius:6px;background:var(--bad);transform:translateY(20px)}.brk .on::before{background:var(--good);transform:none}
+@media(max-height:460px){.wires{gap:6px 40px;margin:6px 0}.wires button{min-height:44px;padding:2px 12px}.pads{grid-template-columns:repeat(6,1fr);gap:6px;margin:4px 0}.pads button{min-height:52px;padding:2px;font-size:16px}.pkts{gap:6px;margin:6px 0}.pkts button{min-height:52px}.brk{margin:6px 0}.brk button{height:92px}.acts{margin-top:8px}}
+</style>
+<div id="win" hidden><div id="pc" role="dialog" aria-modal="true"><header><h2 id="wtitle"></h2><button id="wclose">Закрыть</button></header>
+<div id="pcbody"><nav id="tabs"></nav><div id="page"></div></div></div></div>
+
+<script src="lib/three.min.js"></script>
+<script src="data.js"></script>
+<script src="kit.js"></script>
+<script src="market.js"></script>
+<script src="world.js"></script>
+<script src="sim.js"></script>
+<script src="ui.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
