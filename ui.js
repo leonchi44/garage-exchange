@@ -1,19 +1,16 @@
 // Окна: компьютер, телефон, мини-игры
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const UI = {
-  kind: null, tab: 'home', coin: 0, note: '', stop: null,
-  open(kind, title, small) { UI.close(true); UI.kind = kind; $('#win').hidden = false; $('#pc').className = small ? 'small' : ''; $('#wtitle').textContent = title; $('#tabs').hidden = small; $('#page').innerHTML = ''; $('#page').onclick = null; $('#page').scrollTop = 0; if (Game.release) Game.release(); },
-  close(silent) { if (UI.stop) { UI.stop(); UI.stop = null; } const was = UI.kind; UI.kind = null; $('#win').hidden = true; $('#wclose').hidden = false; UI.note = ''; if (was && !silent && Game.resume) Game.resume(); },
-  pc() { UI.open('pc', S.name || 'Компьютер'); if (!S.name) return UI.naming(); UI.phone = false; UI.render(); },
+  kind: null, tab: 'home', coin: 0, note: '', notes: {}, stop: null,
+  open(kind, title, small) { UI.close(true); UI.kind = kind; $('#win').hidden = false; $('#pc').className = small ? 'small' : ''; $('#wtitle').textContent = title; $('#tabs').hidden = small; $('#page').innerHTML = ''; $('#page').onclick = null; $('#page').scrollTop = 0; Anim.el($('#pc'), [{ transform: 'scale(.9) translateY(18px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 220); if (Game.release) Game.release(); },
+  close(silent) { if (!silent && UI.kind == 'build') return Build.cancel(); if (!silent && UI.kind == 'os-in') return; if (!silent && UI.kind == 'pc' && OS.on) return OS.leave(); if (UI.stop) { UI.stop(); UI.stop = null; } const was = UI.kind; UI.kind = null; $('#win').hidden = true; $('#wclose').hidden = false; UI.note = ''; if (OS.on && !silent) { UI.kind = 'pc'; OS.repaint(); return; } if (was && !silent && Game.resume) Game.resume(); },
+  pc() { if (!S.brk[0]) return say('Нет тока. Включи автоматы в щитке'); OS.enter('pc'); },
   mobile() { if (!S.name) return say('Сначала дай бирже имя на компьютере'); UI.open('pc', S.name + ' в телефоне'); UI.phone = true; if (!UI.SETS.phone.includes(UI.tab)) UI.tab = 'home'; UI.phone = 'phone'; UI.render(); },
-  lap() { if (!S.name) return say('Сначала дай бирже имя на компьютере в гараже'); UI.open('pc', 'Ноутбук'); UI.phone = 'lap'; UI.tab = UI.lapTab || 'mp'; UI.render(); },
+  lap() { if (!S.name) return say('Сначала дай бирже имя на компьютере в гараже'); OS.enter('lap'); },
   SETS: { phone: ['home', 'help', 'riv', 'log'], lap: ['mp', 'pr', 'riv', 'home', 'help', 'market', 'log'] },
-  naming() {
-    UI.kind = 'name';     $('#tabs').hidden = true; $('#pc').className = 'small'; $('#page').innerHTML = `<h3>Как назовём биржу?</h3><p class="sub">Это имя увидят клиенты. Изменить его потом нельзя.</p><input type="text" id="exname" maxlength="18" placeholder="Например, Степь" autocomplete="off"><div class="acts"><button class="go" id="exok">Готово</button></div>`;
-    const ok = () => { const v = $('#exname').value.trim(); if (!v) return $('#exname').focus(); S.name = v; UI.tab = 'shop'; UI.pc(); }; $('#exok').onclick = ok; $('#exname').onkeydown = e => { e.stopPropagation(); if (e.key == 'Enter') ok(); }; if (!TOUCH) $('#exname').focus();
-  },
   TABS: [['home', 'Обзор'], ['market', 'Рынок'], ['kyc', 'Анкеты'], ['help', 'Поддержка'], ['list', 'Листинг'], ['wal', 'Кошельки'], ['riv', 'Соперники'], ['pr', 'Пиар'], ['shop', 'Магазин'], ['mp', 'Маркетплейс'], ['dev', 'Развитие'], ['log', 'Журнал']],
   render() {
+    if (OS.on) return OS.repaint(); UI.note = UI.notes[UI.tab] || '';
     const cnt = { home: S.attack ? '!' : 0, kyc: S.kyc.length, help: S.tickets.length, list: S.offers.length, riv: S.mv ? '!' : 0 }, T = UI.phone ? UI.SETS[UI.phone].map(k => UI.TABS.find(t => t[0] == k)) : UI.TABS;
     $('#tabs').hidden = false; $('#tabs').innerHTML = T.map(([k, n]) => `<button data-t="${k}" class="${UI.tab == k ? 'on' : ''}">${n}${cnt[k] ? `<b>${cnt[k]}</b>` : ''}</button>`).join(''); $('#page').innerHTML = UI['p_' + UI.tab](); UI.live(); if (UI.tab == 'market') UI.chart(); const on = $('#tabs .on'), T0 = $('#tabs'); if (on) { T0.scrollTop = on.offsetTop - T0.clientHeight / 2; T0.scrollLeft = on.offsetLeft - T0.clientWidth / 2 + 40; }
   },
@@ -21,7 +18,7 @@ const UI = {
     pl: () => Sim.place() + ' из ' + Sim.board().length, hype: () => Math.round(S.hype) + ' из 100', cz: () => cozy() + ' из 100', st: () => Sim.status()[0], money: () => fmt(S.money), tr: () => num(S.traders), on: () => `${num(Sim.online())} из ${num(Sim.cap())}`, rep: () => Math.round(S.rep) + ' из 100', day: () => fmt(S.today.fee), hour: () => S.live ? fmt(Math.min(Sim.online(), Sim.cap()) * 9 * S.fee) : '$0', kw: () => `${Sim.load().toFixed(1).replace('.', ',')} из ${Sim.limit()} кВт`, temp: () => Math.round(S.temp) + '°', tgt: () => '≈ ' + num(Sim.target()), hot: () => fmt(S.hot), cold: () => fmt(S.cold),
     p: () => { const c = S.coins[UI.coin] || S.coins[0]; return '$' + price(c.p); }
   },
-  live() { for (const e of document.querySelectorAll('#page [data-l]')) { const v = UI.L[e.dataset.l](); if (e.textContent != v) e.textContent = v; } const m = $('#loadm'); if (m) { const k = Sim.online() / Math.max(1, Sim.cap()); m.style.width = Math.min(100, k * 100) + '%'; m.className = k > .95 ? 'bad' : ''; } },
+  live() { for (const e of document.querySelectorAll('.app [data-l]')) { const v = UI.L[e.dataset.l](); if (e.textContent != v) e.textContent = v; } const m = $('#loadm'); if (m) { const k = Sim.online() / Math.max(1, Sim.cap()); m.style.width = Math.min(100, k * 100) + '%'; m.className = k > .95 ? 'bad' : ''; } },
   nt() { return UI.note ? `<p class="msg" style="margin-bottom:14px;max-width:none">${esc(UI.note)}</p>` : ''; },
   p_home() {
     if (!S.live) { const ok = S.slots.some(s => s && s.w); return `<h3>${esc(S.name)} ещё не работает</h3><p class="sub">${ok ? 'Сервер подключён. Можно открывать биржу для клиентов.' : 'Нужен хотя бы один подключённый сервер. Закажи «Малыша» в магазине, забери коробку у ворот, поставь в стойку и соедини кабели.'}</p><div class="acts">${ok ? '<button class="hot" data-a="launch">Запустить биржу</button>' : '<button class="go" data-t="shop">Открыть магазин</button>'}</div>`; }
@@ -57,9 +54,9 @@ const UI = {
       Object.entries(MARKET).filter(([, i]) => i.z == UI.zone).map(([k, i]) => { const o = Sim.owned(k); return `<div class="it ${o ? 'off' : ''}"><span class="ic">+${i.cz}</span><div><b>${i.n}</b><p>${i.d}. Уют +${i.cz}</p></div><button class="go" data-b="${k}" ${o || S.money < i.p ? 'disabled' : ''}>${own(k) ? 'Стоит' : o ? 'В пути' : fmt(i.p)}</button></div>`; }).join('') + '</div>';
   },
   p_log() { return `<h3>Журнал</h3><div class="list">${S.log.map(l => `<div style="padding:10px 0;border-bottom:1px solid var(--line)"><span class="${l.k == 'bad' ? 'down' : l.k == 'good' ? 'up' : ''}">День ${l.d}, ${hhmm(l.m)}</span> ${esc(l.t)}</div>`).join('') || '<p class="sub">Пока пусто.</p>'}</div>`; },
-  act(a) {
+  act(a, done) {
     if (a == 'launch') Sim.launch(); if (a == 'defend') return UI.defend(); if (a == 'kyes') UI.note = Sim.kyc(true); if (a == 'kno') UI.note = Sim.kyc(false);
-    if (a == 'usbin') { S.hot += S.held.a; S.held = null; Game.hands(); UI.note = 'Монеты снова на горячем кошельке'; } Game.beep(a == 'launch' ? 'cash' : 'click'); UI.render();
+    if (a == 'usbin') { S.hot += S.held.a; S.held = null; Game.hands(); UI.note = 'Монеты снова на горячем кошельке'; } Game.beep(a == 'launch' ? 'cash' : 'click'); done();
   },
   // ---- мини-игры
   wires(done) {
@@ -86,7 +83,7 @@ const UI = {
     $('#page').onclick = e => { const b = e.target.closest('[data-i]'); if (b) { S.brk[b.dataset.i] = S.brk[b.dataset.i] ? 0 : 1; S.over = 0; Game.beep('snap'); draw(); } };
   },
   defend() {
-    UI.open('mini', 'Атака на биржу', 1); $('#wclose').hidden = true; let t = 16, hp = 5, got = 0; const need = 14, cells = Array(12).fill(null); $('#page').innerHTML = `<h3>Блокируй красные запросы</h3><p class="sub">Зелёные — это клиенты, их не трогай. Осталось <b id="dl"></b></p><div class="pkts">${cells.map((_, i) => `<button data-p="${i}"></button>`).join('')}</div>`;
+    UI.open('mini', 'Атака на биржу', 1); $('#wclose').hidden = true; let hp = 5, got = 0; const need = Pc.need(), cells = Array(12).fill(null); $('#page').innerHTML = `<h3>Блокируй красные запросы</h3><p class="sub">Зелёные — это клиенты, их не трогай. Осталось <b id="dl"></b></p><div class="pkts">${cells.map((_, i) => `<button data-p="${i}"></button>`).join('')}</div>`;
     const B = [...document.querySelectorAll('.pkts button')], show = () => { $('#dl').textContent = `${Math.max(0, need - got)} атак, запас прочности ${hp}`; B.forEach((b, i) => { const c = cells[i]; b.className = c ? (c.e ? 'evil' : 'ok') : ''; b.textContent = c ? (c.e ? 'Атака' : 'Клиент') : ''; }); };
     const end = ok => { UI.close(); if (ok) { S.attack = null; Sim.rep(2.5); say('Атака отбита, клиенты в безопасности', 'good'); Game.beep('cash'); } else Sim.hacked(); };
     const id = setInterval(() => { for (let i = 0; i < 12; i++) if (cells[i] && --cells[i].t <= 0) { if (cells[i].e) { hp--; Game.beep('bad'); } cells[i] = null; } for (let k = 0; k < 2; k++) if (Math.random() < .62) { const i = ri(0, 11); if (!cells[i]) cells[i] = { e: Math.random() < .62, t: 5 }; } show(); if (hp <= 0) end(false); }, 420); UI.stop = () => clearInterval(id); show();
@@ -103,12 +100,13 @@ function drawCandles(c, coin, dpr, fixed) {
   H.forEach((b, i) => { x.fillStyle = b[1] >= b[0] ? (fixed ? '#4fd08a' : '#1b7f4d') : (fixed ? '#ff6b50' : '#c23b26'); const X = 10 + i * s; x.fillRect(X + s * .42, Y(b[3]), Math.max(1, s * .14), Y(b[2]) - Y(b[3])); x.fillRect(X + s * .14, Math.min(Y(b[0]), Y(b[1])), s * .72, Math.max(1.5, Math.abs(Y(b[0]) - Y(b[1])))); });
 }
 $('#wclose').onclick = () => UI.close();
-$('#tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (b) { UI.tab = b.dataset.t; if (UI.phone == 'lap') UI.lapTab = UI.tab; UI.note = ''; $('#page').scrollTop = 0; UI.render(); } };
-$('#pc').addEventListener('click', e => {
-  if (UI.kind != 'pc') return; const b = e.target.closest('#page button'); if (!b) return; const d = b.dataset, top = $('#page').scrollTop;
-  if (d.t) { UI.tab = d.t; UI.render(); } else if (d.a) UI.act(d.a); else if (d.c) { UI.coin = +d.c; UI.render(); } else if (d.h) { const t = S.tickets[0], ok = d.h == '0'; UI.note = (ok ? 'Верно. ' : 'Неверно. ') + Sim.ticket(0, ok); Game.beep(ok ? 'snap' : 'bad'); UI.render(); }
-  else if (d.y || d.n) { UI.note = Sim.list(+(d.y || d.n), !!d.y); Game.beep(d.y ? 'cash' : 'click'); UI.render(); } else if (d.u) { const a = S.hot * d.u; S.hot -= a; S.held = { k: 'usb', a }; Game.hands(); UI.note = 'Флешка в руках. Неси её в сейф в спальне'; UI.render(); }
-  else if (d.m) { UI.note = Sim.answer(d.m); Game.beep('cash'); UI.render(); } else if (d.o) { UI.note = Sim.buyout(d.o); Game.beep('cash'); UI.render(); } else if (d.s) { UI.note = Sim.postDo(+d.s); Game.beep(d.s == 0 ? 'cash' : 'click'); UI.render(); } else if (d.r) { if (Sim.pr(d.r)) { UI.note = PR[d.r].n + ': о бирже заговорили'; Game.beep('cash'); } UI.render(); } else if (d.z) { UI.zone = d.z; UI.render(); }
-  else if (d.b) { if (Sim.buy(d.b)) { UI.note = ITEM(d.b).n + ': заказ уже едет. Коробка будет у ворот'; Game.beep('cash'); } UI.render(); $('#page').scrollTop = top; } else if (d.d) { if (Sim.dev(d.d)) { Game.beep('cash'); UI.note = 'Готово: ' + DEV[d.d].n; if (d.d == 'lic') return Game.win(); } UI.render(); $('#page').scrollTop = top; } else if (d.ad) { if (Sim.ads(d.ad)) { UI.note = 'Реклама запущена на сутки'; Game.beep('cash'); } UI.render(); }
+$('#tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (b) { UI.tab = b.dataset.t; UI.notes = {}; $('#page').scrollTop = 0; UI.render(); Anim.el($('#page'), [{ transform: 'translateX(18px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 170, 'ease-out'); } };
+addEventListener('click', e => {
+  if (UI.kind != 'pc') return; const b = e.target.closest('.app button'); if (!b) return; const A = b.closest('.app'), tab = OS.on ? A.dataset.app : UI.tab, d = b.dataset; if (OWN[tab]) return; UI.note = ''; const top = A.scrollTop, done = () => { if (UI.note) UI.notes[tab] = UI.note; UI.render(); if (!OS.on) A.scrollTop = top; else if (UI.notes[tab]) A.scrollTop = 0; }; delete UI.notes[tab];
+  if (d.t && OS.on) return OS.open(d.t); if (d.wp) { S.wp = d.wp; OS.wall(); return done(); }
+  if (d.t) { UI.tab = d.t; done(); } else if (d.a) UI.act(d.a, done); else if (d.c) { UI.coin = +d.c; done(); } else if (d.h) { const t = S.tickets[0], ok = d.h == '0'; UI.note = (ok ? 'Верно. ' : 'Неверно. ') + Sim.ticket(0, ok); Game.beep(ok ? 'snap' : 'bad'); done(); }
+  else if (d.y || d.n) { UI.note = Sim.list(+(d.y || d.n), !!d.y); Game.beep(d.y ? 'cash' : 'click'); done(); } else if (d.u) { const a = S.hot * d.u; S.hot -= a; S.held = { k: 'usb', a }; Game.hands(); UI.note = 'Флешка в руках. Неси её в сейф в спальне'; done(); }
+  else if (d.m) { UI.note = Sim.answer(d.m); Game.beep('cash'); done(); } else if (d.o) { UI.note = Sim.buyout(d.o); Game.beep('cash'); done(); } else if (d.s) { UI.note = Sim.postDo(+d.s); Game.beep(d.s == 0 ? 'cash' : 'click'); done(); } else if (d.r) { if (Sim.pr(d.r)) { UI.note = PR[d.r].n + ': о бирже заговорили'; Game.beep('cash'); } done(); } else if (d.z) { UI.zone = d.z; done(); }
+  else if (d.b) { if (Sim.buy(d.b)) { UI.note = ITEM(d.b).n + ': заказ уже едет. Коробка будет у ворот'; Game.beep('cash'); } done(); } else if (d.d) { if (Sim.dev(d.d)) { Game.beep('cash'); UI.note = 'Готово: ' + DEV[d.d].n; if (d.d == 'lic') return Game.win(); } done(); } else if (d.ad) { if (Sim.ads(d.ad)) { UI.note = 'Реклама запущена на сутки'; Game.beep('cash'); } done(); }
 });
-$('#pc').addEventListener('input', e => { if (e.target.id == 'fee') { S.fee = +e.target.value; $('#feev').textContent = S.fee.toFixed(2).replace('.', ',') + '%'; UI.live(); } });
+addEventListener('input', e => { if (S && e.target.id == 'fee') { S.fee = +e.target.value; $('#feev').textContent = S.fee.toFixed(2).replace('.', ',') + '%'; UI.live(); } });

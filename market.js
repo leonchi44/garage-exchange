@@ -23,9 +23,9 @@ const MARKET = {
   y_ham: { z: 'yard', n: 'Гамак под абрикосом', d: 'Час дрёмы возвращает силы', p: 260, cz: 9, box: [-13.4, 0, 8.4, -11.4, 1.3, 10.6], big: 1 },
   y_pool: { z: 'yard', n: 'Каркасный бассейн', d: 'Гордость двора, нужен для большого праздника', p: 2600, cz: 18, box: [-1.6, 0, 7.6, 2.2, 1, 11.2], c: [-1.5, 7.7, 2.1, 11.1], big: 1 }
 };
-const ITEM = k => SHOP[k] || MARKET[k];
+const ITEM = k => SHOP[k] || MARKET[k] || PARTS[k];
 const own = k => S && S.own && S.own[k];
-const cozy = () => Math.min(100, Object.keys(MARKET).reduce((a, k) => a + (own(k) ? MARKET[k].cz : 0), 0));
+const cozy = () => Math.min(100, Object.keys(MARKET).reduce((a, k) => a + (own(k) ? MARKET[k].cz : 0), S && S.pc && S.pc.fan ? 4 : 0));
 
 function marketMats() {
   solid('plum', '#5d2f55', 1); solid('teal', '#1d6f73', .5); solid('leafy', '#3f6e35', .7); solid('water', '#2f9fc4', .06, .1, 0); solid('sand', '#d8bf8c', 1); solid('foam', '#39424c', 1); solid('string', '#d8cfae', 1);

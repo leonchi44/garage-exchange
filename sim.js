@@ -7,7 +7,7 @@ const hhmm = m => { m = Math.floor(m) % 1440; return String(Math.floor(m / 60)).
 const say = (t, k = '') => { if (Sim.onSay) Sim.onSay(t, k); if (S) { S.log.unshift({ d: S.day, m: S.min, t, k }); S.log.length = Math.min(S.log.length, 30); } };
 
 function newState() {
-  const S = { v: 1, name: '', day: 1, min: 7 * 60, money: 1500, rep: 15, traders: 0, fee: .2, live: false, slots: Array(18).fill(null), racks: 1, fan: 0, ac: 0, ups: 0, upsE: 90, solar: 0, dev: {}, brk: [1, 1, 1, 1], over: 0, net: 1, door: 1, temp: 24, items: [], held: null, orders: [], coins: [], hot: 0, cold: 0, tickets: [], kyc: [], offers: [], ad: null, market: 0, news: null, attack: null, energy: 100, wx: 0, rain: 0, wxT: 0, goal: 0, stat: { inst: 0, kyc: 0, tick: 0, list: 0, post: 0, earn: 0, vol: 0, lost: 0 }, today: { fee: 0, exp: 0, down: 0 }, hist: [], log: [], pos: [6.5, 11.5, .25], codeSeen: 0, code: String(ri(1000, 9999)), kwh: 0, minus: 0, uid: 1, won: 0, own: {}, du: {}, hype: 0, prt: {}, post: null, mv: null, riv: RIVALS.map(r => ({ id: r.id, tr: r.k * (.95 + Math.random() * .1), dn: 0, out: 0 })) };
+  const S = { v: 1, name: '', day: 1, min: 7 * 60, money: 1500, rep: 15, traders: 0, fee: .2, live: false, slots: Array(18).fill(null), racks: 1, fan: 0, ac: 0, ups: 0, upsE: 90, solar: 0, dev: {}, brk: [1, 1, 1, 1], over: 0, net: 1, door: 1, temp: 24, items: [], held: null, orders: [], coins: [], hot: 0, cold: 0, tickets: [], kyc: [], offers: [], ad: null, market: 0, news: null, attack: null, energy: 100, wx: 0, rain: 0, wxT: 0, goal: 0, stat: { inst: 0, kyc: 0, tick: 0, list: 0, post: 0, earn: 0, vol: 0, lost: 0 }, today: { fee: 0, exp: 0, down: 0 }, hist: [], log: [], pos: [6.5, 11.5, .25], codeSeen: 0, code: String(ri(1000, 9999)), kwh: 0, minus: 0, uid: 1, won: 0, pc: { cpu: 0, cool: 0, ram: 0, gpu: 0, ssd: 0, psu: 0, fan: 0 }, own: {}, du: {}, hype: 0, prt: {}, post: null, mv: null, riv: RIVALS.map(r => ({ id: r.id, tr: r.k * (.95 + Math.random() * .1), dn: 0, out: 0 })) };
   S.coins = COINS.map(c => mkCoin(c.id, c.n, c.c, c.p, c.v)); return S;
 }
 function mkCoin(id, n, c, p, v, scam) { const o = { id, n, c, p, v, h: [], t: 0, scam: scam || 0 }; let q = p * (.85 + R() * .2); for (let i = 0; i < 48; i++) { const a = q; q *= 1 + (R() - .49) * v * 2.4; const m = Math.abs(q - a); o.h.push([a, q, Math.min(a, q) - m * R() * .8, Math.max(a, q) + m * R() * .8]); } o.p = q; o.o = o.h[24][0]; return o; }
@@ -20,7 +20,7 @@ const Sim = {
   use() { const b = S.brk; return (b[0] ? .4 : 0) + (b[1] ? Sim.srvKw() : 0) + (b[2] ? S.ac * 1 + S.fan * .1 : 0) + (b[3] ? .1 : 0); },
   load() { return Math.max(0, Sim.use() - Sim.sun()); },
   srvPower: () => S.brk[1] || S.ups && S.upsE > 0,
-  cap() { if (!S.net || !Sim.srvPower()) return 0; const heat = S.temp > 45 ? .5 : S.temp > 38 ? .8 : 1; return S.slots.reduce((a, s) => a + (s && s.w && s.hp > 0 ? SHOP[s.k].cap * (s.hp < 35 ? .7 : 1) * (1 - Math.max(0, s.d - 50) / 250) : 0), 0) * heat; },
+  cap() { if (!S.net || !Sim.srvPower()) return 0; const heat = S.temp > 45 ? .5 : S.temp > 38 ? .8 : 1; return S.slots.reduce((a, s) => a + (s && s.w && s.hp > 0 ? SHOP[s.k].cap * (s.hp < 35 ? .7 : 1) * (1 - Math.max(0, s.d - 50) / 250) : 0), 0) * heat * Pc.cap(); },
   act() { const h = S.min / 60; return .16 + .24 * Math.max(0, Math.sin((h - 6) / 18 * Math.PI)); },
   online: () => S.live ? S.traders * Sim.act() * (1 + Math.abs(S.market) * .5) * (S.attack ? 1.35 : 1) : 0,
   dep: () => S.traders * 190,
@@ -36,7 +36,7 @@ const Sim = {
   rival() { // ход соперника
     const L = S.riv.filter(r => !r.out); if (!L.length) return; const ks = ['war', 'ads', 'rumor', 'fail']; if (S.coins.length > 3) ks.push('poach'); const k = pick(ks), near = L.sort((a, b) => Math.abs(a.tr - S.traders) - Math.abs(b.tr - S.traders)); let r = near[R() < .65 ? 0 : ri(0, L.length - 1)]; if (k == 'war' && R() < .5) r = L.find(q => q.id == 'kub') || r; if ((k == 'fail' || k == 'ads') && R() < .5) r = L.find(q => q.id == 'rak') || r;
     const n = RIVALS.find(q => q.id == r.id).n, m = S.mv = { k, r: r.id, n, t: { war: 600, ads: 600, rumor: 150, poach: 240, fail: 200 }[k] };
-    if (k == 'war') { m.fee = Math.max(.05, +(S.fee - .1).toFixed(2)); m.x = `«${n}» снизила комиссию до ${String(m.fee).replace('.', ',')}% и переманивает клиентов`; } if (k == 'ads') m.x = `«${n}» запустила рекламу против тебя`; if (k == 'rumor') m.x = `«${n}» пускает слух, что у тебя нет денег клиентов`; if (k == 'poach') { const c = pick(S.coins.slice(2)); m.c = c.id; m.x = `«${n}» уговаривает монету ${c.n} уйти к ним`; } if (k == 'fail') { r.dn = 1; m.x = `«${n}» упала, её клиенты ищут новую биржу`; } say(m.x + '. Вкладка «Соперники»', k == 'fail' ? 'good' : 'bad');
+    if (k == 'war') { m.fee = Math.max(.05, +(S.fee - .1).toFixed(2)); m.x = `«${n}» снизила комиссию до ${String(m.fee).replace('.', ',')}% и переманивает клиентов`; } if (k == 'ads') m.x = `«${n}» запустила рекламу против тебя`; if (k == 'rumor') m.x = `«${n}» пускает слух, что у тебя нет денег клиентов`; if (k == 'poach') { const c = pick(S.coins.slice(2)); m.c = c.id; m.x = `«${n}» уговаривает монету ${c.n} уйти к ним`; } if (k == 'fail') { r.dn = 1; m.x = `«${n}» упала, её клиенты ищут новую биржу`; } say(m.x + '. Программа «Соперники»', k == 'fail' ? 'good' : 'bad');
   },
   answer(how) {
     const m = S.mv; if (!m) return ''; const free = m.k == 'war' && how == 'fee' || m.k == 'rumor' && S.dev.por, c = free ? 0 : Sim.cost(m.k); if (S.money < c) return 'Не хватает денег'; S.money -= c; S.today.exp += c; const r = S.riv.find(q => q.id == m.r); S.mv = null;
@@ -95,7 +95,7 @@ const Sim = {
     if (!S.mv && S.traders > 45 && S.stat.kyc >= 3 && S.stat.tick >= 2 && R() < .085 * z) Sim.rival();
     if (S.net && S.day > 1 && R() < (S.rain > .5 ? .09 : .012) * z) { S.net = 0; say('Пропал интернет: антенну за домом сбило ветром', 'bad'); }
     const lv = S.dev.fw3 ? 3 : S.dev.fw2 ? 2 : S.dev.fw1 ? 1 : 0;
-    if (!S.attack && S.traders > 90 && S.stat.list > 0 && R() < [.055, .035, .022, .02][lv] * z) { if (lv == 3 && R() < .85) say('Команда безопасности отбила атаку', 'good'); else { S.attack = { t: own('w_mon') ? 110 : 75 }; say('На биржу напали! Беги к компьютеру, вкладка «Обзор»', 'bad'); } }
+    if (!S.attack && S.traders > 90 && S.stat.list > 0 && R() < [.055, .035, .022, .02][lv] * z) { if (lv == 3 && R() < .85) say('Команда безопасности отбила атаку', 'good'); else { S.attack = { t: own('w_mon') ? 110 : 75 }; say('На биржу напали! Беги к компьютеру, программа «Обзор»', 'bad'); } }
     for (const c of S.coins) if (c.scam && --c.scam <= 0) { S.coins = S.coins.filter(x => x != c); Sim.rep(-9); S.traders *= .93; say(`Монета ${c.n} оказалась обманом: авторы сбежали с деньгами`, 'bad'); break; }
   },
   midnight() {
@@ -122,7 +122,7 @@ const Sim = {
   },
   list(i, yes) { const o = S.offers.splice(i, 1)[0]; (S.gone = S.gone || []).push(o.id); if (S.gone.length > 8) S.gone.shift(); S.stat.list++; if (yes) { S.money += o.pay; S.coins.push(mkCoin(o.id, o.n, COINCOL[S.stat.list % COINCOL.length], Math.pow(10, R() * 2.6), .018 + R() * .012, o.scam ? ri(14, 34) : 0)); Sim.rep(o.scam ? 0 : 1.2); return `${o.n} теперь торгуется. Проект заплатил ${fmt(o.pay)}`; } if (o.scam) { Sim.rep(1.5); return 'Верно: это был обман'; } return 'Проект был честным, но отказ ничего не стоит'; },
   buy(k) { const i = ITEM(k); if (S.money < i.p) return false; S.money -= i.p; S.today.exp += i.p; S.orders.push({ k, t: 0 }); return true; },
-  owned(k) { const n = S.orders.filter(o => o.k == k).length + S.items.filter(o => o.k == k).length + (S.held && S.held.k == k ? 1 : 0); return n + (k == 'rack' ? S.racks - 1 : MARKET[k] ? S.own[k] || 0 : S[k] || 0); },
+  owned(k) { const n = S.orders.filter(o => o.k == k).length + S.items.filter(o => o.k == k).length + (S.held && S.held.k == k ? 1 : 0); return n + (PARTS[k] ? (S.pc[PARTS[k].s] >= PARTS[k].t ? 1 : 0) : k == 'rack' ? S.racks - 1 : MARKET[k] ? S.own[k] || 0 : S[k] || 0); },
   dev(k) { const i = DEV[k]; if (S.dev[k] || S.money < i.p || i.need && !S.dev[i.need]) return false; if (k == 'lic' && (S.traders < 5000 || S.rep < 80)) return false; S.money -= i.p; S.today.exp += i.p; S.dev[k] = 1; if (k == 'lic') { S.won = 1; Sim.rep(10); } return true; },
   ads(k) { const i = ADS[k]; if (S.ad || S.money < i.p) return false; S.money -= i.p; S.today.exp += i.p; S.ad = { k: i.k, t: 1440 }; return true; },
   launch() { S.live = true; S.traders = 12; S.hot = 12 * 190; S.kyc = [Sim.mkKyc(), Sim.mkKyc(), Sim.mkKyc()]; say('Биржа открыта! Первые клиенты уже здесь', 'good'); },
