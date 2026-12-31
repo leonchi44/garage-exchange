@@ -113,12 +113,13 @@ class Kit {
   box(m, w, h, d, x, y, z, ry = 0, rx = 0, rz = 0) { return this.put(m, uvBox(new THREE.BoxGeometry(w, h, d), typeof m == 'string' ? M[m] : m, x + z), x, y, z, rx, ry, rz); }
   // y — низ предмета
   rb(m, w, h, d, x, y, z, r = .02, ry = 0, rx = 0, rz = 0) { return this.put(m, uvBox(round(w, h, d, r), typeof m == 'string' ? M[m] : m), x, y + h / 2, z, rx, ry, rz); }
-  cyl(m, r1, r2, h, x, y, z, seg = 20, rx = 0, ry = 0, rz = 0) { return this.put(m, new THREE.CylinderGeometry(r1, r2, h, seg), x, y, z, rx, ry, rz); }
-  ball(m, r, x, y, z, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0) { return this.put(m, new THREE.SphereGeometry(r, 20, 14), x, y, z, rx, ry, rz, [sx, sy, sz]); }
+  cyl(m, r1, r2, h, x, y, z, seg = 20, rx = 0, ry = 0, rz = 0) { const r = Math.max(r1, r2); if (r < .03) seg = Math.min(seg, 8); else if (r < .08) seg = Math.min(seg, 14); return this.put(m, new THREE.CylinderGeometry(r1, r2, h, seg), x, y, z, rx, ry, rz); }
+  ball(m, r, x, y, z, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0) { const q = r * Math.max(sx, sy, sz), w = q < .05 ? 9 : q < .12 ? 13 : 20; return this.put(m, new THREE.SphereGeometry(r, w, Math.ceil(w * .7)), x, y, z, rx, ry, rz, [sx, sy, sz]); }
   shade(w, d, x, y, z) { return this.put(M.shade, new THREE.PlaneGeometry(w * 1.35, d * 1.35), x, y + .008, z, -Math.PI / 2); }
-  group(cast = true, recv = true) {
-    const G = new THREE.Group();
-    for (const [m, l] of this.b) { const me = new THREE.Mesh(merge(l), m); const t = m.transparent && !m.alphaTest; me.castShadow = cast && !t; me.receiveShadow = recv && !t; if (m === M.shade) me.renderOrder = 1; G.add(me); }
+  group(cast = true, recv = true, cell = 0) { // cell > 0: сетка делится на куски, и камера отбрасывает те, что вне взгляда
+    const G = new THREE.Group(), parts = [];
+    for (const [m, l] of this.b) { if (!cell || l.reduce((n, g) => n + (g.index ? g.index.count : g.attributes.position.count), 0) < 9000) { parts.push([m, l]); continue; } const by = new Map(); for (const g of l) { g.computeBoundingSphere(); const s = g.boundingSphere, k = s.radius > cell * 1.2 ? 'big' : Math.floor(s.center.x / cell) + ',' + Math.floor(s.center.z / cell); if (!by.has(k)) by.set(k, []); by.get(k).push(g); } for (const q of by.values()) parts.push([m, q]); }
+    for (const [m, l] of parts) { const me = new THREE.Mesh(merge(l), m); const t = m.transparent && !m.alphaTest; me.castShadow = cast && !t; me.receiveShadow = recv && !t; if (m === M.shade) me.renderOrder = 1; G.add(me); }
     return G;
   }
 }
